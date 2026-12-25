@@ -86,6 +86,32 @@ To configure these settings before first boot see [Backup Settings](./openhabian
 
 These settings can be configured using menu option 50 following first boot as well.
 
+## Encrypted Passwords
+
+openHAB can encrypt the passwords of your Things and channels.
+By default, a generated master password on the SD card protects the encryption key.
+This changes what you need after an SD card failure:
+
+| Backup                              | Contains the generated master password | What you need on a new SD card  |
+| ----------------------------------- | -------------------------------------- | ------------------------------- |
+| openHAB config backup (menu 50)     | No                                     | The backup and the recovery key |
+| [Amanda](#amanda) backup of folders | No                                     | The backup and the recovery key |
+| [SD mirroring](#sd-mirroring)       | Yes                                    | Only the mirrored card          |
+| Raw SD card backup or copy          | Yes                                    | Only the backup                 |
+
+Get the recovery key in the openHAB UI under Settings → Secrets, and keep it in a password manager or on paper.
+Do not keep it only on the SD card.
+openHAB shows and accepts the recovery key only over a private connection.
+From another computer, open `https://openhabian:8443` instead of `http://openhabian:8080`.
+
+After you restore a config backup or an Amanda backup on a new SD card, select `Restore a recovery key` on the same page.
+Until then, Things with encrypted passwords stay offline.
+
+::: warning
+Anyone who has a mirrored SD card or a raw backup can read your encrypted passwords.
+Keep these copies in a safe place.
+:::
+
 ## Amanda
 
 Amanda is a backup solution that is builtin to openHABian to provide rotating backups.

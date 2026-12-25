@@ -273,6 +273,27 @@ srv_bind_mounts() {
   fi
 }
 
+## Give the openhab group write access to openHAB folders, but keep the folders
+## that hold keys and passwords of openHAB private to their owner.
+## Argument 1 is the openHAB userdata folder
+## Further arguments are the folders to change, including the userdata folder
+##
+##    set_openhab_folder_access(String userdata, String folders...)
+##
+set_openhab_folder_access() {
+  local userdata="$1"
+  local privateFolder
+  local retval=0
+
+  shift
+  # Do not open the private folders even for a moment, openHAB may be running
+  if ! find -H "$@" \( -path "${userdata}/secrets" -o -path "${userdata}/openbao" \) -prune -o ! -type l -exec chmod u+wX,g+wX {} +; then retval=1; fi
+  for privateFolder in "${userdata}/secrets" "${userdata}/openbao"; do
+    if [[ -d "$privateFolder" ]] && ! chmod --recursive go-rwx "$privateFolder"; then retval=1; fi
+  done
+  return $retval
+}
+
 ## Function for applying common user account permission settings to system folders.
 ##
 ##    permissions_corrections()
@@ -309,7 +330,8 @@ permissions_corrections() {
   cond_redirect chown --silent openhab:openhab /srv /opt
   cond_redirect chmod --silent ugo+w /srv
   if ! cond_redirect chown --recursive openhab:openhab "${openhabFolders[@]}"; then echo "FAILED (openhab folders)"; retval=1; fi
-  if ! cond_redirect chmod --recursive u+wX,g+wX /opt "${openhabFolders[@]}"; then echo "FAILED (folders)"; retval=1; fi
+  if ! cond_redirect chmod --recursive u+wX,g+wX /opt; then echo "FAILED (/opt folder)"; retval=1; fi
+  if ! cond_redirect set_openhab_folder_access "$openhabHome" "${openhabFolders[@]}"; then echo "FAILED (folders)"; retval=1; fi
   if [[ -d "$openhabHome"/.ssh ]]; then
     if ! cond_redirect chmod --recursive go-rwx "$openhabHome"/.ssh; then echo "FAILED (set .ssh access)"; retval=1; fi
   fi

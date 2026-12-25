@@ -431,6 +431,7 @@ An initial configuration file to import when setting up openHAB.
 This file must be a `.zip` archive created by `openhab-cli backup`.
 ATTENTION: keep /boot/firmware as the directory if you provide an absolute path.
 So use the existing `firmware` folder in the boot partition (Windows: on the `bootfs` drive) or create it and place the backup file named `initial.zip` in that folder.
+If the backup contains encrypted passwords, you also need your recovery key after the installation, see [Encrypted Passwords](./openhabian-backup.md#encrypted-passwords).
 
 ::: details Example
 ```

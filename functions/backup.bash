@@ -2,12 +2,31 @@
 
 # shellcheck disable=SC1091
 
+## Check if openHAB protects its encrypted passwords with a generated master password.
+## A backup made with openhab-cli does not contain that password.
+##
+##    has_openhab_master_password()
+##
+has_openhab_master_password() {
+  [[ -f "${OPENHAB_USERDATA:-/var/lib/openhab}/secrets/openhab/master-password" ]]
+}
+
+## Check if openHAB has a key for encrypted passwords, but no generated master password to open it.
+## This is the normal state after a backup was restored on a new system.
+##
+##    needs_openhab_recovery_key()
+##
+needs_openhab_recovery_key() {
+  [[ -f "${OPENHAB_USERDATA:-/var/lib/openhab}/secrets/openhab/keystore.p12" ]] && ! has_openhab_master_password
+}
+
 ## Create a backup of the current openHAB configuration using openHAB's builtin tool
 ##
 ##    backup_openhab_config()
 ##
 backup_openhab_config() {
   local filePath
+  local boxHeight=10
   local successText
 
 
@@ -21,11 +40,15 @@ backup_openhab_config() {
   # shellcheck disable=SC2012
   ln -sf "${filePath}" "$(dirname "${filePath}")"/latest.zip
   successText="A backup of your openHAB configuration has successfully been made.\\n\\nIt is stored in ${filePath}."
+  if has_openhab_master_password; then
+    boxHeight=15
+    successText+="\\n\\nThe backup contains your encrypted passwords, but not the master password that opens them. To restore it on a new system, you need your recovery key. You can get the key in the openHAB UI under Settings -> Secrets."
+  fi
 
   if [[ -n "$INTERACTIVE" ]]; then
-    whiptail --title "Operation successful!" --msgbox "$successText" 10 90
+    whiptail --title "Operation successful!" --msgbox "$successText" "$boxHeight" 90
   else
-    echo "$(timestamp) [openHABian] ${successText}"
+    echo -e "$(timestamp) [openHABian] ${successText}"
   fi
 }
 
@@ -43,6 +66,8 @@ restore_openhab_config() {
   local backupPath="${OPENHAB_BACKUPS:-/var/lib/openhab/backups}"
   local filePath=${1:-${initialconfig:-/boot/initial.zip}}
   local fileSelect
+  local boxHeight=7
+  local successText="Restoration of selected openHAB configuration was successful!"
   local storageText="Only text input files *.things *.items *.rules will be restored from the backup zipfile.\\nConfig elements that were defined using the GUI will not be restored."
 
   echo -n "$(timestamp) [openHABian] Choosing openHAB backup zipfile to restore from... "
@@ -79,10 +104,16 @@ restore_openhab_config() {
     if ! (yes | cond_redirect openhab-cli restore "$filePath"); then echo "FAILED (restore)"; return 1; fi
     if ! (yes | cond_redirect openhab-cli clean-cache); then echo "FAILED (cache cleaning)"; fi
     if cond_redirect systemctl restart openhab.service; then echo "OK"; else echo "FAILED (restart openHAB)"; return 1; fi
+    if needs_openhab_recovery_key; then
+      boxHeight=15
+      successText+="\\n\\nThis backup contains encrypted passwords, but not the master password that opens them. Things that use these passwords stay offline until you restore your recovery key in the openHAB UI under Settings -> Secrets. From another computer, use https://${hostname:-openhabian}:8443. You do not need the key if you provide the master password to openHAB yourself."
+    fi
   fi
 
   if [[ -n "$INTERACTIVE" ]]; then
-    whiptail --title "Operation successful!" --msgbox "Restoration of selected openHAB configuration was successful!" 7 80
+    whiptail --title "Operation successful!" --msgbox "$successText" "$boxHeight" 90
+  else
+    echo -e "$(timestamp) [openHABian] ${successText}"
   fi
 }
 
